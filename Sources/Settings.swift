@@ -117,17 +117,7 @@ struct ItemsTab: View {
 
             List(selection: selectionState.projectedValue) {
                 ForEach(store.config.items) { item in
-                    HStack(spacing: 8) {
-                        Image(nsImage: IconCache.icon(item.path)).resizable().frame(width: 24, height: 24)
-                        Text(item.name)
-                        if !item.exists {
-                            Text("找不到").font(.caption).foregroundStyle(.red)
-                        }
-                        Spacer()
-                        Text(item.path).font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.head)
-                    }
-                    .tag(item.id)
+                    ItemRow(item: item).tag(item.id)
                 }
                 .onMove { store.config.items.move(fromOffsets: $0, toOffset: $1) }
                 .onDelete { store.config.items.remove(atOffsets: $0) }
@@ -649,5 +639,50 @@ struct UpdateRow: View {
         if case .available(_, let notes) = updater.state, !notes.isEmpty {
             Text(notes).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
+    }
+}
+
+/// One launcher item: icon, name and a small kind tag. The full path only appears on hover
+/// (with a button to reveal the item in Finder), so the list stays clean.
+struct ItemRow: View {
+    let item: Item
+    @State private var hovering = false
+
+    private var kind: String {
+        if item.isApp { return "App" }
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: item.path, isDirectory: &isDir)
+        return isDir.boolValue ? "資料夾" : "檔案"
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: IconCache.icon(item.path)).resizable().frame(width: 24, height: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.name).lineLimit(1)
+                if hovering {
+                    Text((item.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                        .transition(.opacity)
+                }
+            }
+            Spacer(minLength: 8)
+            if !item.exists {
+                Text("找不到").font(.caption).foregroundStyle(.red)
+            } else if hovering {
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                } label: {
+                    Image(systemName: "magnifyingglass.circle.fill").font(.system(size: 15))
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("在 Finder 中顯示")
+            } else {
+                Text(kind).font(.caption).foregroundStyle(.tertiary)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .help(item.path)
     }
 }
