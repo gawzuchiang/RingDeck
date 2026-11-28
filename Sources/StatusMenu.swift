@@ -28,12 +28,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
-        menu.addItem(toggle("在螢幕上預覽輪盤", on: AppState.shared.previewing) {
+        menu.addItem(toggle("在螢幕上預覽轉盤", on: AppState.shared.previewing) {
             AppState.shared.previewing.toggle()
         })
         menu.addItem(.separator())
 
-        menu.addItem(choices("輪盤內容", [("自訂項目", WheelMode.items), ("執行中的 App", .running)],
+        menu.addItem(choices("轉盤內容", [("自訂項目", WheelMode.items), ("執行中的 App", .running)],
                              current: c.mode) { self.store.config.mode = $0 })
         menu.addItem(choices("主題", [("深色", WheelTheme.dark), ("淺色", .light), ("自動", .system)],
                              current: c.theme) { self.store.config.theme = $0 })

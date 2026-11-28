@@ -73,9 +73,9 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Toggle("在螢幕上預覽輪盤", isOn: $state.previewing)
+                    Toggle("在螢幕上預覽轉盤", isOn: $state.previewing)
                         .toggleStyle(.switch).controlSize(.small)
-                    Text("按住 \(shortcutLabel(store.config)) 叫出輪盤")
+                    Text("按住 \(shortcutLabel(store.config)) 叫出轉盤")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(12)
@@ -111,9 +111,9 @@ struct ItemsTab: View {
         VStack(alignment: .leading, spacing: 8) {
             // Same look as the grouped forms on the other pages: rounded cards, hairline separators.
             HStack {
-                Text("輪盤內容")
+                Text("轉盤內容")
                 Spacer()
-                Picker("輪盤內容", selection: $store.config.mode) {
+                Picker("轉盤內容", selection: $store.config.mode) {
                     Text("自訂項目").tag(WheelMode.items)
                     Text("執行中的 App").tag(WheelMode.running)
                 }
@@ -163,7 +163,7 @@ struct ItemsTab: View {
                     .disabled(selection.isEmpty).help("下移")
             }
             .padding(.top, 4)
-            Text("可拖入 App、檔案夾或檔案。拖曳列、用箭頭，或開啟預覽後直接在輪盤上拖曳圖示調整順序（第一個在正上方，順時針排列）。")
+            Text("可拖入 App、檔案夾或檔案。拖曳列、用箭頭，或開啟預覽後直接在轉盤上拖曳圖示調整順序（第一個在正上方，順時針排列）。")
                 .font(.caption).foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
         }
@@ -203,7 +203,7 @@ struct AppearanceTab: View {
 
     var body: some View {
         Form {
-            Section("輪盤") {
+            Section("轉盤") {
                 Picker("主題", selection: $store.config.theme) {
                     Text("深色").tag(WheelTheme.dark)
                     Text("淺色").tag(WheelTheme.light)
@@ -214,8 +214,8 @@ struct AppearanceTab: View {
                     Text("純色").tag(WheelStyle.solid)
                 }
                 slider("背景不透明度", $store.config.backgroundDepth, 0...1, percent: true)
-                slider("輪盤陰影", $store.config.ringShadow, 0...1, percent: true)
-                slider("輪盤大小", $store.config.size, 240...720)
+                slider("轉盤陰影", $store.config.ringShadow, 0...1, percent: true)
+                slider("轉盤大小", $store.config.size, 240...720)
                 slider("環的粗細", $store.config.thickness, 50...220)
             }
             Section("選取效果") {
@@ -248,7 +248,7 @@ struct AppearanceTab: View {
                 Toggle("顯示執行中指示點", isOn: $store.config.showRunningDot)
             }
             Section("背景") {
-                Picker("叫出輪盤時的背景", selection: $store.config.backdropStyle) {
+                Picker("叫出轉盤時的背景", selection: $store.config.backdropStyle) {
                     Text("模糊").tag(BackdropStyle.snapshot)
                     Text("系統霧面").tag(BackdropStyle.blur)
                     Text("只調暗").tag(BackdropStyle.dim)
@@ -283,7 +283,7 @@ struct AppearanceTab: View {
                     Text("螢幕中央").tag(WheelPosition.screenCenter)
                     Text("游標位置").tag(WheelPosition.atCursor)
                 }
-                Toggle("出現在螢幕中央時，把游標移到輪盤中心", isOn: $store.config.moveCursorToCenter)
+                Toggle("出現在螢幕中央時，把游標移到轉盤中心", isOn: $store.config.moveCursorToCenter)
                     .disabled(store.config.position != .screenCenter)
                 Toggle("淡入動畫", isOn: $store.config.animate)
                 Toggle("觸覺回饋（觸控式軌跡板）", isOn: $store.config.haptics)
@@ -423,7 +423,7 @@ struct TriggerTab: View {
             } header: {
                 Text("快速鍵")
             } footer: {
-                Text("點一下按鈕後按下想要的組合。只按修飾鍵（例如 ⌥⌘）再全部放開，就是「按住修飾鍵」模式；修飾鍵加一個按鍵（例如 ⌥Space）則是一般快速鍵。按住 \(shortcutLabel(store.config)) 叫出輪盤，移到項目上放開即可開啟。")
+                Text("點一下按鈕後按下想要的組合。只按修飾鍵（例如 ⌥⌘）再全部放開，就是「按住修飾鍵」模式；修飾鍵加一個按鍵（例如 ⌥Space）則是一般快速鍵。按住 \(shortcutLabel(store.config)) 叫出轉盤，移到項目上放開即可開啟。")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -544,14 +544,14 @@ struct ConvertTab: View {
         Form {
             Section {
                 Toggle(isOn: $store.config.dragToConvert) {
-                    Text("拖曳檔案時可叫出輪盤")
-                    Text("關閉後，拖著檔案按快速鍵不會出現輪盤，可避免誤觸")
+                    Text("拖曳檔案時可叫出轉盤")
+                    Text("關閉後，拖著檔案按快速鍵不會出現轉盤，可避免誤觸")
                 }
             }
             Section("怎麼用") {
-                step(1, "在 Finder 拖著檔案時，按住 \(shortcutLabel(store.config)) 叫出輪盤")
-                step(2, "把檔案放到輪盤中間的虛線圓圈")
-                step(3, "輪盤會換成可轉換的格式，移到想要的格式上點一下即可（按 Esc 取消）")
+                step(1, "在 Finder 拖著檔案時，按住 \(shortcutLabel(store.config)) 叫出轉盤")
+                step(2, "把檔案放到轉盤中間的虛線圓圈")
+                step(3, "轉盤會換成可轉換的格式，移到想要的格式上點一下即可（按 Esc 取消）")
                 Text("轉好的檔案會存在原檔旁邊。也可以一次拖多個檔案；選「建立壓縮檔」再挑格式，會把它們包成同一個壓縮檔，拖入壓縮檔則會出現「解壓縮檔案」和「預覽壓縮檔內容」。把檔案放到某個 App 那一格，則會直接用那個 App 打開。")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -701,7 +701,7 @@ struct ItemRow: View {
         .overlay(alignment: .bottom) {
             if showsSeparator {
                 Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
-                    .padding(.leading, 42)   // starts under the text, like System Settings lists
+                    // full width of the row, from the icon's left edge
             }
         }
         .contentShape(Rectangle())
