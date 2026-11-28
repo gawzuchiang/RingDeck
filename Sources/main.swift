@@ -30,6 +30,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "結束 RingDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
+        // Daily, silent update check; a found update shows up in the menu and the settings.
+        Updater.shared.$state.receive(on: RunLoop.main).sink { [weak self] st in
+            guard let self, let menu = self.statusItem.menu else { return }
+            if let old = menu.item(withTag: 77) { menu.removeItem(old) }
+            if case .available(let v, _) = st {
+                let item = NSMenuItem(title: "有新版本 \(v)…", action: #selector(self.openSettings), keyEquivalent: "")
+                item.target = self
+                item.tag = 77
+                menu.insertItem(item, at: 0)
+            }
+        }.store(in: &bag)
+        if !CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--") && $0 != "--settings" }) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Updater.shared.checkOnLaunchIfDue() }
+        }
 
         // Live preview from the settings window.
         AppState.shared.$previewing.removeDuplicates().sink { [weak self] on in

@@ -449,7 +449,7 @@ struct TriggerTab: View {
                 Text("放開按鍵會開啟目前選取的項目。不想開啟任何項目時：把游標移回中心、移到圓環外面，或按任何其他鍵（例如 Esc），再放開即可。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-
+            Section("關於") { UpdateRow() }
         }
         .formStyle(.grouped)
     }
@@ -608,6 +608,46 @@ struct TintSwatches: View {
                 get: { Color(nsColor: hex.flatMap { NSColor(hex: $0) } ?? .systemBlue) },
                 set: { hex = NSColor($0).hexString }), supportsOpacity: false)
                 .labelsHidden().help("自訂顏色")
+        }
+    }
+}
+
+/// Version, "check for updates", and install when a newer GitHub release exists.
+struct UpdateRow: View {
+    @ObservedObject var updater = Updater.shared
+
+    var body: some View {
+        LabeledContent("版本") {
+            Text(Updater.currentVersion).monospacedDigit().foregroundStyle(.secondary)
+        }
+        HStack {
+            switch updater.state {
+            case .idle:
+                Text("按右邊的按鈕檢查 GitHub 上有沒有新版本").foregroundStyle(.secondary)
+            case .checking:
+                ProgressView().controlSize(.small)
+                Text("檢查中…").foregroundStyle(.secondary)
+            case .upToDate:
+                Label("已經是最新版本", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            case .available(let v, _):
+                Label("有新版本 \(v)", systemImage: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+            case .installing(let msg):
+                ProgressView().controlSize(.small)
+                Text(msg).foregroundStyle(.secondary)
+            case .failed(let msg):
+                Label(msg, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            Spacer()
+            if case .available(let v, _) = updater.state {
+                Button("下載並安裝") { updater.install(version: v) }.buttonStyle(.borderedProminent)
+            } else {
+                Button("檢查更新") { updater.check() }
+                    .disabled(updater.state == .checking || { if case .installing = updater.state { return true }; return false }())
+            }
+        }
+        .font(.callout)
+        if case .available(_, let notes) = updater.state, !notes.isEmpty {
+            Text(notes).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
     }
 }
