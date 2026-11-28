@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var wheel: WheelController!
     private var trigger: TriggerMonitor!
     private var settingsWindow: NSWindow?
+    private var statusMenu: StatusMenu!
     private var bag = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,25 +25,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         trigger = TriggerMonitor(wheel: wheel)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "circle.circle", accessibilityDescription: "RingDeck")
-        let menu = NSMenu()
-        menu.addItem(withTitle: "設定…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "結束 RingDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        statusItem.menu = menu
-        // Daily, silent update check; a found update shows up in the menu and the settings.
+        statusItem.button?.image = Self.menuBarIcon(badge: false)
+        statusMenu = StatusMenu { [weak self] in self?.openSettings() }
+        statusItem.menu = statusMenu.menu
+        // A found update puts a red dot on the menu bar icon (and an install item in the menu).
         Updater.shared.$state.receive(on: RunLoop.main).sink { [weak self] st in
-            guard let self, let menu = self.statusItem.menu else { return }
-            if let old = menu.item(withTag: 77) { menu.removeItem(old) }
             var hasUpdate = false
             if case .available = st { hasUpdate = true }
-            self.statusItem.button?.image = Self.menuBarIcon(badge: hasUpdate)
-            if case .available(let v, _) = st {
-                let item = NSMenuItem(title: "有新版本 \(v)…", action: #selector(self.openSettings), keyEquivalent: "")
-                item.target = self
-                item.tag = 77
-                menu.insertItem(item, at: 0)
-            }
+            self?.statusItem.button?.image = Self.menuBarIcon(badge: hasUpdate)
         }.store(in: &bag)
         if !CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--") && $0 != "--settings" }) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Updater.shared.check(quiet: true) }
