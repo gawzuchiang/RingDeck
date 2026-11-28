@@ -125,9 +125,11 @@ struct ItemsTab: View {
 
             List(selection: selectionState.projectedValue) {
                 ForEach(store.config.items) { item in
-                    ItemRow(item: item).tag(item.id)
-                        .listRowSeparator(.visible)
-                        .listRowSeparatorTint(Color.primary.opacity(0.1))
+                    // Separators drawn by the row itself, centred between rows and inset like the
+                    // grouped forms (the List's own ones hug the next row and run to the edge).
+                    ItemRow(item: item, showsSeparator: item.id != store.config.items.last?.id).tag(item.id)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
                 }
                 .onMove { store.config.items.move(fromOffsets: $0, toOffset: $1) }
                 .onDelete { store.config.items.remove(atOffsets: $0) }
@@ -661,6 +663,7 @@ struct UpdateRow: View {
 /// "show in Finder" button of the same width.
 struct ItemRow: View {
     let item: Item
+    var showsSeparator = false
     @State private var hovering = false
 
     private var kind: String {
@@ -694,7 +697,13 @@ struct ItemRow: View {
             }
             .frame(width: 48, alignment: .trailing)
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 8)
+        .overlay(alignment: .bottom) {
+            if showsSeparator {
+                Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
+                    .padding(.leading, 42)   // starts under the text, like System Settings lists
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .help(item.path)
