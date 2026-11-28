@@ -34,6 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Updater.shared.$state.receive(on: RunLoop.main).sink { [weak self] st in
             guard let self, let menu = self.statusItem.menu else { return }
             if let old = menu.item(withTag: 77) { menu.removeItem(old) }
+            var hasUpdate = false
+            if case .available = st { hasUpdate = true }
+            self.statusItem.button?.image = Self.menuBarIcon(badge: hasUpdate)
             if case .available(let v, _) = st {
                 let item = NSMenuItem(title: "有新版本 \(v)…", action: #selector(self.openSettings), keyEquivalent: "")
                 item.target = self
@@ -42,7 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }.store(in: &bag)
         if !CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--") && $0 != "--settings" }) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Updater.shared.checkOnLaunchIfDue() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Updater.shared.check(quiet: true) }
+            // And every 4 hours after that, quietly.
+            Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { _ in Updater.shared.check(quiet: true) }
         }
 
         // Live preview from the settings window.
@@ -118,7 +123,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return false
     }
 
+    /// Menu bar icon; with a small red dot when an update is waiting.
+    static func menuBarIcon(badge: Bool) -> NSImage? {
+        guard let base = NSImage(systemSymbolName: "circle.circle", accessibilityDescription: "RingDeck") else { return nil }
+        guard badge else { base.isTemplate = true; return base }
+        let size = base.size
+        let img = NSImage(size: size, flipped: false) { r in
+            // Template look by hand (the dot must stay red, so the image can't be a template).
+            NSColor.labelColor.set()
+            base.draw(in: r)
+            r.fill(using: .sourceAtop)
+            let d: CGFloat = 6
+            NSColor.systemRed.setFill()
+            NSBezierPath(ovalIn: NSRect(x: r.maxX - d, y: r.maxY - d, width: d, height: d)).fill()
+            return true
+        }
+        img.isTemplate = false
+        return img
+    }
+
     @objc func openSettings() {
+        // Look for a new version whenever the settings are opened.
+        Updater.shared.check()
         if settingsWindow == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
             w.title = "一般"
