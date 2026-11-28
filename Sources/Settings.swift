@@ -108,21 +108,33 @@ struct ItemsTab: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Picker("輪盤內容", selection: $store.config.mode) {
-                Text("自訂項目").tag(WheelMode.items)
-                Text("執行中的 App").tag(WheelMode.running)
+        VStack(alignment: .leading, spacing: 8) {
+            // Same look as the grouped forms on the other pages: rounded cards, hairline separators.
+            HStack {
+                Text("輪盤內容")
+                Spacer()
+                Picker("輪盤內容", selection: $store.config.mode) {
+                    Text("自訂項目").tag(WheelMode.items)
+                    Text("執行中的 App").tag(WheelMode.running)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            .pickerStyle(.segmented)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .settingsCard()
+            .padding(.bottom, 12)
 
             List(selection: selectionState.projectedValue) {
                 ForEach(store.config.items) { item in
                     ItemRow(item: item).tag(item.id)
+                        .listRowSeparator(.visible)
+                        .listRowSeparatorTint(Color.primary.opacity(0.1))
                 }
                 .onMove { store.config.items.move(fromOffsets: $0, toOffset: $1) }
                 .onDelete { store.config.items.remove(atOffsets: $0) }
             }
-            .listStyle(.bordered(alternatesRowBackgrounds: true))
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .settingsCard()
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 for p in providers {
                     _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -142,14 +154,16 @@ struct ItemsTab: View {
                     selection.removeAll()
                 } label: { Label("移除", systemImage: "minus") }
                     .disabled(selection.isEmpty)
+                Spacer()
                 Button { move(-1) } label: { Image(systemName: "arrow.up") }
                     .disabled(selection.isEmpty).help("上移")
                 Button { move(1) } label: { Image(systemName: "arrow.down") }
                     .disabled(selection.isEmpty).help("下移")
-                Spacer()
-                Text("可拖入 App、資料夾或檔案；拖曳列、用箭頭，或開啟預覽後直接在輪盤上拖曳圖示調整順序（第一個在正上方，順時針排列）")
-                    .font(.caption).foregroundStyle(.secondary)
             }
+            .padding(.top, 4)
+            Text("可拖入 App、檔案夾或檔案。拖曳列、用箭頭，或開啟預覽後直接在輪盤上拖曳圖示調整順序（第一個在正上方，順時針排列）。")
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
         }
         .padding(20)
     }
@@ -684,5 +698,14 @@ struct ItemRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .help(item.path)
+    }
+}
+
+extension View {
+    /// The rounded "card" of a grouped Form (System Settings style), for views that can't live in a Form.
+    func settingsCard() -> some View {
+        background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
     }
 }
