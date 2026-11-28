@@ -97,6 +97,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return (1.0...6.0).contains(t) ? NSEvent.ModifierFlags(rawValue: Store.shared.config.modifiers) : []
             }
         }
+        if args.contains("--test-update") {
+            // Self-test: check GitHub and install whatever newer version is there.
+            Updater.shared.$state.receive(on: RunLoop.main).sink { st in
+                Log.write("update test: \(st)")
+                if case .available(let v, _) = st { Updater.shared.install(version: v) }
+            }.store(in: &bag)
+            Updater.shared.check()
+        }
         if args.contains("--preview") {
             AppState.shared.previewing = true
         } else if Store.shared.config.items.isEmpty || args.contains("--settings") {
