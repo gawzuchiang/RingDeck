@@ -89,7 +89,7 @@ final class BackdropBlur {
         var veil: NSColor
         switch look.style {
         case .dim:
-            veil = (dark ? NSColor.black : NSColor.white).withAlphaComponent(dark ? 0.65 : 0.55)
+            veil = NSColor.black.withAlphaComponent(0.65)   // dimming is always dark, whatever the theme
             target = k
         case .blur:
             veil = (dark ? NSColor.black : NSColor.white).withAlphaComponent(dark ? 0.18 : 0.12)
