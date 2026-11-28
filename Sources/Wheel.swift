@@ -298,7 +298,7 @@ final class WheelView: NSView {
         rimLayer.frame = b
         rimLayer.path = ringCGPath(center: c, outer: R - 0.5, inner: r + 0.5)
         rimLayer.fillColor = nil
-        rimLayer.strokeColor = fgc.withAlphaComponent(isDark ? 0.22 : 0.12).cgColor
+        rimLayer.strokeColor = fgc.withAlphaComponent(isDark ? 0.08 : 0.10).cgColor   // a hint of an edge, not an outline
         rimLayer.lineWidth = 1
 
         // Selection segment: drawn once at the top, then only rotated.
@@ -507,9 +507,20 @@ final class WheelView: NSView {
         label.frame = pill
         labelText.frame = CGRect(x: 13, y: 7, width: textW, height: h)
         label.cornerRadius = pill.height / 2
-        label.backgroundColor = (isDark ? NSColor(white: 0.08, alpha: 0.78) : NSColor(white: 1, alpha: 0.82)).cgColor
-        label.borderWidth = 1
-        label.borderColor = (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.14).cgColor
+        if config.backdropStyle != .none {
+            // The background is already blurred or dimmed: plain text with a soft shadow reads fine.
+            label.backgroundColor = nil
+            label.borderWidth = 0
+            labelText.shadowColor = (isDark ? NSColor.black : NSColor.white).cgColor
+            labelText.shadowOpacity = isDark ? 0.75 : 0.9
+            labelText.shadowRadius = 4
+            labelText.shadowOffset = CGSize(width: 0, height: isDark ? -1 : 0)
+        } else {
+            label.backgroundColor = (isDark ? NSColor(white: 0.08, alpha: 0.78) : NSColor(white: 1, alpha: 0.82)).cgColor
+            label.borderWidth = 1
+            label.borderColor = (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.14).cgColor
+            labelText.shadowOpacity = 0
+        }
     }
 
     // MARK: Motion
