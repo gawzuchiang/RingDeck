@@ -642,8 +642,9 @@ struct UpdateRow: View {
     }
 }
 
-/// One launcher item: icon, name and a small kind tag. The full path only appears on hover
-/// (with a button to reveal the item in Finder), so the list stays clean.
+/// One launcher item in the System Settings style: 32 pt icon, name, and the path as a fixed
+/// second line (so rows never change height). On hover the kind tag on the right becomes a
+/// "show in Finder" button of the same width.
 struct ItemRow: View {
     let item: Item
     @State private var hovering = false
@@ -652,37 +653,36 @@ struct ItemRow: View {
         if item.isApp { return "App" }
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: item.path, isDirectory: &isDir)
-        return isDir.boolValue ? "資料夾" : "檔案"
+        return isDir.boolValue ? "檔案夾" : "檔案"
     }
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: IconCache.icon(item.path)).resizable().frame(width: 24, height: 24)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.name).lineLimit(1)
-                if hovering {
-                    Text((item.path as NSString).abbreviatingWithTildeInPath)
-                        .font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
-                        .transition(.opacity)
-                }
+            Image(nsImage: IconCache.icon(item.path)).resizable().frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(.system(size: 13)).lineLimit(1)
+                Text(item.exists ? (item.path as NSString).abbreviatingWithTildeInPath : "找不到這個項目")
+                    .font(.system(size: 11))
+                    .foregroundStyle(item.exists ? Color.secondary : Color.red)
+                    .lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            if !item.exists {
-                Text("找不到").font(.caption).foregroundStyle(.red)
-            } else if hovering {
+            ZStack(alignment: .trailing) {
+                Text(kind).font(.system(size: 11)).foregroundStyle(.tertiary)
+                    .opacity(hovering && item.exists ? 0 : 1)
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([item.url])
                 } label: {
-                    Image(systemName: "magnifyingglass.circle.fill").font(.system(size: 15))
+                    Image(systemName: "magnifyingglass.circle.fill").font(.system(size: 16))
                 }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("在 Finder 中顯示")
-            } else {
-                Text(kind).font(.caption).foregroundStyle(.tertiary)
+                .opacity(hovering && item.exists ? 1 : 0)
             }
+            .frame(width: 48, alignment: .trailing)
         }
+        .padding(.vertical, 5)
         .contentShape(Rectangle())
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .onHover { hovering = $0 }
         .help(item.path)
     }
 }
