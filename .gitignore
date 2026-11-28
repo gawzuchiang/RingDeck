@@ -1,0 +1,4 @@
+build/
+Sources.bak-*/
+*.zip
+.DS_Store
