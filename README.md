@@ -14,7 +14,7 @@ macOS 環形啟動器。按住快捷鍵（預設 ⌥⌘）叫出一圈 App，移
 
 ## 建置
 
-只需要 Xcode Command Line Tools（Apple Silicon、macOS 13 以上）：
+需要 Xcode（Apple Silicon、macOS 13 以上；新版 SDK 的 SwiftUI 只有 Command Line Tools 會編譯失敗）：
 
 ```bash
 ./build.sh

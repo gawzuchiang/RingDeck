@@ -7,13 +7,18 @@ final class AppState: ObservableObject {
     @Published var previewing = false
     @Published var recording = false
     @Published var hotKeyFailed = false
+    /// The settings page shown in the sidebar (kept here so a notification can open 關於).
+    @Published var pane: SettingsPane? = .trigger
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case trigger, items, convert, appearance, sound, ignore
+    case trigger, items, convert, appearance, sound, ignore, about
     var id: String { rawValue }
+    /// The pages above the divider; 關於 sits on its own below it.
+    static let main: [SettingsPane] = [.trigger, .items, .convert, .appearance, .sound, .ignore]
     var title: String {
         switch self {
+        case .about: return "關於"
         case .items: return "啟動器"
         case .convert: return "檔案轉換"
         case .appearance: return "外觀"
@@ -30,6 +35,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .trigger: return "gearshape.fill"
         case .sound: return "speaker.wave.2.fill"
         case .ignore: return "hand.raised.fill"
+        case .about: return "info.circle.fill"
         }
     }
     var tint: Color {
@@ -40,6 +46,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .trigger: return .gray
         case .sound: return .pink
         case .ignore: return .red
+        case .about: return .gray
         }
     }
 }
@@ -60,14 +67,16 @@ struct SettingsIcon: View {
 struct SettingsView: View {
     @ObservedObject var store = Store.shared
     @ObservedObject var state = AppState.shared
-    @State private var pane: SettingsPane? = .trigger
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPane.allCases, selection: $pane) { p in
-                Label { Text(p.title) } icon: { SettingsIcon(symbol: p.symbol, tint: p.tint) }
-                    .padding(.vertical, 2)
-                    .tag(p)
+            List(selection: $state.pane) {
+                Section {
+                    ForEach(SettingsPane.main) { row($0) }
+                }
+                Section {
+                    row(.about)
+                }
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
@@ -82,7 +91,8 @@ struct SettingsView: View {
             }
         } detail: {
             Group {
-                switch pane ?? .trigger {
+                switch state.pane ?? .trigger {
+                case .about: AboutTab(store: store)
                 case .items: ItemsTab(store: store)
                 case .convert: ConvertTab(store: store)
                 case .appearance: AppearanceTab(store: store)
@@ -91,9 +101,15 @@ struct SettingsView: View {
                 case .ignore: IgnoreTab(store: store)
                 }
             }
-            .navigationTitle((pane ?? .trigger).title)
+            .navigationTitle((state.pane ?? .trigger).title)
         }
         .frame(width: 780, height: 620)
+    }
+
+    private func row(_ p: SettingsPane) -> some View {
+        Label { Text(p.title) } icon: { SettingsIcon(symbol: p.symbol, tint: p.tint) }
+            .padding(.vertical, 2)
+            .tag(p)
     }
 }
 
@@ -455,7 +471,6 @@ struct TriggerTab: View {
                 Text("放開按鍵會開啟目前選取的項目。不想開啟任何項目時：把游標移回中心、移到圓環外面，或按任何其他鍵（例如 Esc），再放開即可。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("關於") { UpdateRow() }
         }
         .formStyle(.grouped)
     }
@@ -618,42 +633,83 @@ struct TintSwatches: View {
     }
 }
 
-/// Version, "check for updates", and install when a newer GitHub release exists.
-struct UpdateRow: View {
+/// 關於: app icon, version, update status and switches, and links to the GitHub project.
+struct AboutTab: View {
+    @ObservedObject var store: Store
     @ObservedObject var updater = Updater.shared
+    private static let project = URL(string: "https://github.com/\(Updater.repo)")!
+    private static let releases = URL(string: "https://github.com/\(Updater.repo)/releases")!
+
+    private var busy: Bool {
+        if updater.state == .checking { return true }
+        if case .installing = updater.state { return true }
+        return false
+    }
 
     var body: some View {
-        LabeledContent("版本") {
-            Text(Updater.currentVersion).monospacedDigit().foregroundStyle(.secondary)
-        }
-        HStack {
-            switch updater.state {
-            case .idle:
-                Text("按右邊的按鈕檢查 GitHub 上有沒有新版本").foregroundStyle(.secondary)
-            case .checking:
-                ProgressView().controlSize(.small)
-                Text("檢查中…").foregroundStyle(.secondary)
-            case .upToDate:
-                Label("已經是最新版本", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            case .available(let v, _):
-                Label("有新版本 \(v)", systemImage: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
-            case .installing(let msg):
-                ProgressView().controlSize(.small)
-                Text(msg).foregroundStyle(.secondary)
-            case .failed(let msg):
-                Label(msg, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        Form {
+            Section {
+                VStack(spacing: 6) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable().frame(width: 96, height: 96)
+                    Text("RingDeck").font(.title2.weight(.bold)).padding(.top, 4)
+                    Text("版本 \(Updater.currentVersion)").monospacedDigit()
+                    Text("macOS 環形啟動器，按住快速鍵就能叫出一圈 App。")
+                        .font(.callout).foregroundStyle(.secondary)
+                    status.font(.callout.weight(.medium)).padding(.top, 10)
+                    actionButton.padding(.top, 2)
+                    if let t = updater.lastChecked {
+                        Text("上次檢查時間：\(t.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if case .available(_, let notes) = updater.state, !notes.isEmpty {
+                        Text(notes).font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).textSelection(.enabled).padding(.top, 4)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
             }
-            Spacer()
-            if case .available(let v, _) = updater.state {
-                Button("下載並安裝") { updater.install(version: v) }.buttonStyle(.borderedProminent)
-            } else {
-                Button("檢查更新") { updater.check() }
-                    .disabled(updater.state == .checking || { if case .installing = updater.state { return true }; return false }())
+            Section("更新項目") {
+                Toggle("自動下載並安裝更新", isOn: $store.config.autoInstallUpdates)
+                Toggle("新版本推出時通知", isOn: $store.config.notifyUpdates)
+                    .disabled(store.config.autoInstallUpdates)
+            }
+            Section {
+                HStack(spacing: 10) {
+                    Link("GitHub 專案頁面", destination: Self.project)
+                    Text("|").foregroundStyle(.tertiary)
+                    Link("版本記錄", destination: Self.releases)
+                }
+                .font(.callout)
+                .frame(maxWidth: .infinity)
             }
         }
-        .font(.callout)
-        if case .available(_, let notes) = updater.state, !notes.isEmpty {
-            Text(notes).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var status: some View {
+        switch updater.state {
+        case .idle:
+            Text(" ")
+        case .checking:
+            HStack(spacing: 6) { ProgressView().controlSize(.small); Text("檢查中…") }.foregroundStyle(.secondary)
+        case .upToDate:
+            Label("目前版本為最新版本", systemImage: "checkmark").foregroundStyle(.green)
+        case .available(let v, _):
+            Label("有新版本 \(v)", systemImage: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+        case .installing(let msg):
+            HStack(spacing: 6) { ProgressView().controlSize(.small); Text(msg) }.foregroundStyle(.secondary)
+        case .failed(let msg):
+            Label(msg, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+    }
+
+    @ViewBuilder private var actionButton: some View {
+        if case .available(let v, _) = updater.state {
+            Button("下載並安裝") { updater.install(version: v) }.buttonStyle(.borderedProminent)
+        } else {
+            Button("檢查更新") { updater.check() }.disabled(busy)
         }
     }
 }

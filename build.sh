@@ -1,7 +1,13 @@
 #!/bin/bash
-# Builds build/RingDeck.app (needs only the Xcode Command Line Tools).
+# Builds build/RingDeck.app.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# Newer SDKs implement SwiftUI's @State as a macro whose plugin ships only with Xcode,
+# so use Xcode's toolchain when it is installed (the Command Line Tools alone can't build it).
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
 
 APP=build/RingDeck.app
 rm -rf "$APP"

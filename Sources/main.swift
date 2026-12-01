@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         statusItem.button?.image = Self.menuBarIcon(badge: false)
         statusMenu = StatusMenu { [weak self] in self?.openSettings() }
         statusItem.menu = statusMenu.menu
+        UpdateNotifier.shared.openSettings = { [weak self] in self?.openSettings() }
         // A found update puts a red dot on the menu bar icon (and an install item in the menu).
         Updater.shared.$state.receive(on: RunLoop.main).sink { [weak self] st in
             var hasUpdate = false
@@ -140,7 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.title = "一般"
             w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
             w.toolbarStyle = .unified
-            w.titlebarAppearsTransparent = true
+            // Not transparent: the toolbar needs its own background so scrolled content
+            // doesn't show through under the page title.
             w.toolbar = NSToolbar()
             w.isReleasedWhenClosed = false
             w.delegate = self

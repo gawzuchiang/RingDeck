@@ -92,6 +92,10 @@ struct Config: Codable, Equatable {
     var backdropTintOpacity: Double = 0.25
     /// App bundle paths; the wheel won't open while one of these is frontmost.
     var ignoredApps: [String] = []
+    /// Install a newer GitHub release on its own when a background check finds one.
+    var autoInstallUpdates = false
+    /// Post a macOS notification when a background check finds a newer release.
+    var notifyUpdates = true
 
     init() {}
 
@@ -147,6 +151,8 @@ struct Config: Codable, Equatable {
         backdropTintOpacity = try c.decodeIfPresent(Double.self, forKey: .backdropTintOpacity) ?? d.backdropTintOpacity
         backdropStrength = try c.decodeIfPresent(Double.self, forKey: .backdropStrength) ?? d.backdropStrength
         ignoredApps = try c.decodeIfPresent([String].self, forKey: .ignoredApps) ?? d.ignoredApps
+        autoInstallUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoInstallUpdates) ?? d.autoInstallUpdates
+        notifyUpdates = try c.decodeIfPresent(Bool.self, forKey: .notifyUpdates) ?? d.notifyUpdates
     }
 }
 

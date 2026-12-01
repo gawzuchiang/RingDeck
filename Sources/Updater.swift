@@ -1,7 +1,8 @@
 import AppKit
 import Combine
+import UserNotifications
 
-/// Checks GitHub Releases of the private repo through the `gh` command-line tool that is
+/// Checks GitHub Releases of the repo through the `gh` command-line tool that is
 /// already signed in on this Mac, and installs a newer build in place.
 final class Updater: ObservableObject {
     static let shared = Updater()
@@ -58,15 +59,31 @@ final class Updater: ObservableObject {
                 let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
                 if Self.isNewer(latest, than: Self.currentVersion) {
                     self.state = .available(version: latest, notes: (json["body"] as? String) ?? "")
+                    if quiet { self.foundInBackground(latest) }
                 } else {
-                    self.state = quiet ? .idle : .upToDate
+                    self.state = .upToDate
                 }
             }
         }
     }
 
+    /// A background check found `version`: install it, or tell the user once per version,
+    /// depending on the 關於 page switches.
+    private func foundInBackground(_ version: String) {
+        let c = Store.shared.config
+        if c.autoInstallUpdates {
+            install(version: version, reopenSettings: false)
+        } else if c.notifyUpdates {
+            let key = "notifiedUpdateVersion"
+            guard UserDefaults.standard.string(forKey: key) != version else { return }
+            UserDefaults.standard.set(version, forKey: key)
+            UpdateNotifier.shared.post(version: version)
+        }
+    }
+
     /// Downloads the release zip, checks it is signed by our certificate, swaps the app and relaunches.
-    func install(version: String) {
+    /// `reopenSettings` opens the settings window after the relaunch (off for silent auto-updates).
+    func install(version: String, reopenSettings: Bool = true) {
         guard let gh = Self.ghPath else { return }
         state = .installing("下載中…")
         DispatchQueue.global(qos: .userInitiated).async {
@@ -103,7 +120,7 @@ final class Updater: ObservableObject {
             while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
             rm -rf '\(target)'
             /usr/bin/ditto --norsrc --noextattr '\(newApp.path)' '\(target)'
-            /usr/bin/open '\(target)' --args --settings
+            /usr/bin/open '\(target)'\(reopenSettings ? " --args --settings" : "")
             rm -rf '\(dir.path)'
             """
             let p = Process()
@@ -139,5 +156,38 @@ final class Updater: ObservableObject {
         let e = err.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         return (p.terminationStatus, o, String(data: e, encoding: .utf8) ?? "")
+    }
+}
+
+/// Posts the "new version" notification; clicking it opens the 關於 page.
+final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = UpdateNotifier()
+    /// Set by the app delegate: opens the settings window.
+    var openSettings: (() -> Void)?
+
+    func post(version: String) {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "RingDeck 有新版本 \(version)"
+            content.body = "點一下打開設定，下載並安裝。"
+            center.add(UNNotificationRequest(identifier: "update-\(version)", content: content, trigger: nil))
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        DispatchQueue.main.async {
+            AppState.shared.pane = .about
+            self.openSettings?()
+        }
+        done()
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
     }
 }
